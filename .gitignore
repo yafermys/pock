@@ -1,0 +1,29 @@
+# Build output
+bin/
+build/
+out/
+**/bin/
+**/obj/
+*.user
+.vs/
+
+# Update signing key: never commit the private key
+update-key/private.key
+
+# Flutter / Android
+mobile/.dart_tool/
+mobile/.flutter-plugins
+mobile/.flutter-plugins-dependencies
+mobile/build/
+mobile/android/.gradle/
+mobile/android/local.properties
+mobile/android/app/debug/
+mobile/android/app/release/
+mobile/ios/Pods/
+mobile/ios/.symlinks/
+*.iml
+.idea/
+
+# Misc
+*.log
+Thumbs.db
