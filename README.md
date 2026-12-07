@@ -60,12 +60,32 @@ That's it. Everything else (rules, hours, lock mode, passwords) is set from the 
 The phone and the PC have to be on the same network for pairing. Guest Wi-Fi networks usually
 block devices from seeing each other.
 
-### Away from home
+The [installation guide](docs/INSTALL.md) goes through every step in detail, including the first
+settings, Tailscale, Wake-on-LAN, updating, uninstalling and troubleshooting.
 
-Install [Tailscale](https://tailscale.com) on both the PC and the phone and sign in with the same
-account. Pock picks up the PC's Tailscale address on its own; the phone tries the local network
-first and falls back to Tailscale, then Bluetooth. Unlocking Windows over Tailscale is off by
-default and can be turned on in the PC's settings on the phone.
+### Away from home: Tailscale
+
+On your home Wi-Fi the phone talks to the PC directly. Away from home it goes through
+[Tailscale](https://tailscale.com), a free (for personal use) private network between your own
+devices. Nothing has to be opened on your router and there's no Pock server in between.
+
+1. Install Tailscale on the PC and sign in. On a child's PC, use **your** account.
+2. Install Tailscale on the phone and sign in with the same account.
+3. Open the computer in the Pock app once at home. The app learns the PC's Tailscale address
+   (`100.x.y.z`) by itself.
+
+After that the phone tries the local network first, then Tailscale, then Bluetooth, and the
+computer's page shows which one was used. Locking, approvals, rules and extra time all work over
+Tailscale. A few details:
+
+- Pock opens its port to Tailscale addresses (`100.64.0.0/10`) only, and every request is still
+  signed and encrypted with the pairing key. Other devices on your tailnet can't do anything without
+  being paired.
+- Unlocking the Windows lock screen over Tailscale is off by default; turn on **Remote unlock** in
+  the computer's settings if you want it.
+- Locking never closes or pauses Tailscale, so the connection survives a lock.
+- If the child can sign out of Tailscale, remote access stops. A standard Windows account for the
+  child prevents that.
 
 ### Waking a PC that's off
 
