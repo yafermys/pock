@@ -10,7 +10,8 @@ public static class ServiceHost
         store.EnsureDir();
         var config = store.LoadConfig();
 
-        var builder = WebApplication.CreateBuilder(new WebApplicationOptions
+        // Slim builder: only what a small JSON endpoint needs (no MVC, HTTPS dev certs, IIS, etc.).
+        var builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions
         {
             Args = args.Where(a => a != "serve").ToArray(),
             ContentRootPath = AppContext.BaseDirectory,
@@ -51,6 +52,7 @@ public static class ServiceHost
         var app = builder.Build();
         // The clock must be pinned before any rule runs.
         app.Services.GetRequiredService<ClockKeeper>();
+        MemoryTrim.After(TimeSpan.FromSeconds(45));
         app.MapPost(Protocol.CommandPath, async (HttpContext ctx, CommandProcessor processor) =>
         {
             byte[] body;

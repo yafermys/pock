@@ -1,4 +1,4 @@
-﻿using System.Drawing;
+using System.Drawing;
 using System.IO.Pipes;
 using System.Text;
 using System.Text.Json;
@@ -108,6 +108,7 @@ internal sealed class AgentContext : ApplicationContext
         };
         _pipe.Start();
         _ = StartBleAsync();
+        MemoryTrim.After(TimeSpan.FromSeconds(20));
     }
 
     private async Task StartBleAsync()
@@ -228,7 +229,15 @@ internal sealed class AgentContext : ApplicationContext
     private void ShowMain()
     {
         if (_gate.Visible) return;  // kapı ekranı açıkken ana pencere açılmaz
-        if (_main is null || _main.IsDisposed) _main = new MainForm(_pipe, () => _lastStatus, ShowStatus);
+        if (_main is null || _main.IsDisposed)
+        {
+            _main = new MainForm(_pipe, () => _lastStatus, ShowStatus);
+            _main.FormClosed += (_, _) =>
+            {
+                _main = null;
+                MemoryTrim.After(TimeSpan.FromSeconds(2));
+            };
+        }
         if (!_main.Visible) _main.Show();
         if (_main.WindowState == FormWindowState.Minimized) _main.WindowState = FormWindowState.Normal;
         _main.Activate();
@@ -240,6 +249,7 @@ internal sealed class AgentContext : ApplicationContext
         if (_statusForm is null || _statusForm.IsDisposed)
         {
             _statusForm = new StatusForm();
+            _statusForm.FormClosed += (_, _) => MemoryTrim.After(TimeSpan.FromSeconds(2));
             _statusForm.RequestTime += ShowTimeRequest;
         }
         if (_lastStatus is not null) _statusForm.Apply(_lastStatus);

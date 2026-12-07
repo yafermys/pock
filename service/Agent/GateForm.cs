@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.Drawing;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
@@ -89,6 +89,7 @@ internal sealed class GateController : IDisposable
         EndSettings();
         foreach (var f in _forms) f.CloseForReal();
         _forms.Clear();
+        MemoryTrim.After(TimeSpan.FromSeconds(3));
         if (!keepAudio && _muted)
         {
             AudioMute.Restore();

@@ -20,6 +20,11 @@
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
     <!-- Overridden by build.ps1 -Version. -->
     <Version>3.1.0</Version>
+    <!-- Memory: the Web SDK turns on server GC (one heap per CPU core). Pock is a small background
+         app, so use the workstation GC without the background thread and give memory back eagerly. -->
+    <ServerGarbageCollection>false</ServerGarbageCollection>
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+    <TieredPGO>true</TieredPGO>
   </PropertyGroup>
 
   <ItemGroup>
