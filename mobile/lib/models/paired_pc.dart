@@ -7,7 +7,8 @@ enum RoutePref {
   auto('auto'),
   lan('lan'),
   tailscale('tailscale'),
-  bluetooth('bluetooth');
+  bluetooth('bluetooth'),
+  usb('usb');
 
   const RoutePref(this.wire);
   final String wire;
@@ -17,6 +18,7 @@ enum RoutePref {
         lan => t('Yerel ağ', 'Local network'),
         tailscale => 'Tailscale',
         bluetooth => 'Bluetooth',
+        usb => t('USB kablo', 'USB cable'),
       };
 
   static RoutePref parse(String? s) => RoutePref.values.firstWhere((r) => r.wire == s, orElse: () => RoutePref.auto);

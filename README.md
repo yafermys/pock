@@ -6,9 +6,9 @@ family computer, but nothing about it is kid-specific.
 
 The PC side is a Windows service plus a small tray app. The phone side is a Flutter app (Android
 today, iOS builds from the same code). They talk over your home Wi-Fi, over Tailscale when you're
-away, or over Bluetooth when you're in the same room. There's no cloud account and no server in the
-middle: the phone and the PC pair once with a QR code and every request after that is signed and
-encrypted with the key they share.
+away, over Bluetooth when you're in the same room, or over a USB cable. There's no cloud account
+and no server in the middle: the phone and the PC pair once with a QR code and every request after
+that is signed and encrypted with the key they share.
 
 Pock works in English and Turkish, on both the PC and the phone.
 
@@ -20,11 +20,14 @@ Pock works in English and Turkish, on both the PC and the phone.
   block the screen, keyboard, mouse and sound; pause them and resume them where they were; or
   close them.
 - The lock screen ("gate") only goes away with approval from the phone, by scanning the QR code
-  shown on it, with an unlock password or parent PIN, or with a one-time recovery code. It covers
-  every monitor and keeps working even when the Windows account has no password.
+  shown on it, with a registered USB flash drive, with an unlock password or parent PIN, or with a
+  one-time recovery code. It covers every monitor and keeps working even when the Windows account
+  has no password.
 - Wi-Fi, Bluetooth, network settings and Windows recovery options stay reachable from the gate, so
   a locked machine is never stuck offline.
 - By default the PC asks for the phone's approval every time it starts or someone signs in.
+- Plug the phone into the PC with a USB cable (USB tethering) and the approval page opens on the
+  phone; it still asks for the phone's own lock, and needs no Wi-Fi or internet.
 
 **Time and apps**
 - Usage hours: "the PC can be used 15:00 to 21:00 on weekdays". Outside those hours the gate comes
@@ -61,7 +64,8 @@ The phone and the PC have to be on the same network for pairing. Guest Wi-Fi net
 block devices from seeing each other.
 
 The [installation guide](docs/INSTALL.md) goes through every step in detail, including the first
-settings, Tailscale, Wake-on-LAN, updating, uninstalling and troubleshooting.
+settings, Tailscale, the USB cable and USB drive keys, Wake-on-LAN, updating, uninstalling and
+troubleshooting.
 
 ### Away from home: Tailscale
 
@@ -99,7 +103,7 @@ enables "Wake on magic packet" on the network adapters during setup.
 ```
  Phone (Flutter)                       Windows PC
  ───────────────                       ──────────
- Pock app  ── LAN / Tailscale (HTTP) ─▶  Pock service (SYSTEM, port 47800)
+ Pock app  ── LAN / Tailscale / USB ──▶  Pock service (SYSTEM, port 47800)
            ── Bluetooth LE (GATT)  ──▶     │  rules engine, gate, app watcher, site blocker
                                            │  named pipe
                                            ▼
@@ -148,7 +152,7 @@ You'll need:
 - Inno Setup 6
 
 ```powershell
-.\build.ps1 -Version 3.1.0 -Notes "What changed"
+.\build.ps1 -Version 3.2.0 -Notes "What changed"
 ```
 
 This builds the C++ add-on, a self-contained single-file `Pock.exe`, the release APK and the
@@ -168,10 +172,10 @@ Installed copies check the latest GitHub release of this repository for `manifes
 build:
 
 ```powershell
-.\release.ps1 -Version 3.1.0 -Notes "What changed"
+.\release.ps1 -Version 3.2.0 -Notes "What changed"
 ```
 
-That creates the `v3.1.0` release with the manifest, its signature, `Pock.exe`, `Pock.apk` and the
+That creates the `v3.2.0` release with the manifest, its signature, `Pock.exe`, `Pock.apk` and the
 installer attached. You can also host `bin\release\` anywhere over https and point the phone app at
 that `manifest.json` instead.
 

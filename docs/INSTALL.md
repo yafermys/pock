@@ -104,6 +104,34 @@ When you're in the same room and Wi-Fi isn't working, the app can reach the PC o
 Someone has to be signed in on the PC, and the PC needs a Bluetooth adapter that supports
 Bluetooth LE peripheral mode. Nothing to set up; the app tries it last.
 
+### USB cable
+
+The phone can also approve over a USB cable, with no Wi-Fi, mobile data or internet:
+
+1. Plug the phone into the PC with a data cable.
+2. On the phone, turn on **USB tethering** (tap the "USB" notification, or Settings >
+   Network > Hotspot & tethering). It works without mobile data.
+3. If the app is open, the approval page opens by itself when the PC's gate screen is up. If the
+   app is closed, a notification shows up within a few minutes; tap it.
+4. Tap **Approve and unlock** and confirm with the phone's PIN, pattern or fingerprint.
+
+While the cable is in, the app always tries it first. Pock opens its port to the cable link only,
+and only while the cable is plugged in. The gate screen shows "Phone connected by USB cable"
+when the PC sees the phone. Android only for now.
+
+### USB drive key
+
+A USB flash drive can be a key: plugging it in while the gate screen is up opens the computer
+without the phone. To add one, plug the drive into the PC, then in the app open the computer >
+**Settings** > **USB drive keys** and tap **Make key**. Pock writes a small hidden `.pock` folder to
+the drive and leaves the rest of it alone.
+
+- Only a fresh plug-in counts. A drive left in the PC doesn't keep the gate open, and one that
+  was already in when the PC started has to be unplugged and plugged in again.
+- Copying the key file to another drive doesn't work: the key is tied to that drive.
+- Anyone holding the drive can open the gate, so keep it like a house key. Remove a lost drive
+  from the same screen.
+
 ## 7. Wake-on-LAN (optional)
 
 To switch on a PC that's asleep or shut down from the phone:

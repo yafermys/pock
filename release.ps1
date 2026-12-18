@@ -2,8 +2,8 @@
 # https://github.com/<repo>/releases/latest/download/manifest.json for updates, so the
 # release has to carry manifest.json, manifest.json.sig, Pock.exe and Pock.apk as assets.
 #
-#   .\build.ps1 -Version 3.1.0 -Notes "What changed"
-#   .\release.ps1 -Version 3.1.0 -Notes "What changed"
+#   .\build.ps1 -Version 3.2.0 -Notes "What changed"
+#   .\release.ps1 -Version 3.2.0 -Notes "What changed"
 #
 # Needs the GitHub CLI (gh) signed in with push access to the repository.
 param(

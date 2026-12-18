@@ -528,7 +528,7 @@ class AlertItem {
 
 /// Bilgisayar kapı ekranının durumu (hello ve gate-status).
 class GateView {
-  const GateView({required this.active, required this.reason, required this.message, this.exceptionUntil});
+  const GateView({required this.active, required this.reason, required this.message, this.exceptionUntil, this.since});
 
   static GateView? tryParse(Object? data) {
     if (data is! Map<String, dynamic> || !data.containsKey('active')) return null;
@@ -537,6 +537,7 @@ class GateView {
       reason: data['reason'] as String? ?? 'manual',
       message: data['message'] as String? ?? '',
       exceptionUntil: data['exceptionUntil'] == null ? null : DateTime.tryParse(data['exceptionUntil'] as String),
+      since: data['since'] as String?,
     );
   }
 
@@ -546,6 +547,9 @@ class GateView {
   final String reason;
   final String message;
   final DateTime? exceptionUntil;
+
+  /// Kapının açıldığı an (ham metin); aynı kapı için onay sayfası iki kez açılmasın diye.
+  final String? since;
 
   /// Süreye bağlı kapı: onay süreli izin verir.
   bool get timeBased => reason == 'hours' || reason == 'bedtime' || reason == 'screen-time';

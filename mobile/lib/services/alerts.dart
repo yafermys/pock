@@ -7,6 +7,7 @@ import '../models/rules_view.dart';
 import 'l10n.dart';
 import 'pc_client.dart';
 import 'pc_store.dart';
+import 'usb_watch.dart';
 
 /// Runs in the background (Android WorkManager, about every 15 minutes).
 @pragma('vm:entry-point')
@@ -14,7 +15,11 @@ void alertsDispatcher() {
   Workmanager().executeTask((task, input) async {
     WidgetsFlutterBinding.ensureInitialized();
     try {
-      await PhoneAlerts.check();
+      if (task == PhoneAlerts.usbTask) {
+        await PhoneAlerts.checkUsb();
+      } else {
+        await PhoneAlerts.check();
+      }
     } catch (_) {
       // Next run will try again.
     }
@@ -32,16 +37,86 @@ class PhoneAlerts {
   PhoneAlerts._();
 
   static const _task = 'pock-alerts';
+  static const usbTask = 'pock-usb';
+  static const _usbPayload = 'usb-approve:';
   static const _storage = FlutterSecureStorage();
   static final _plugin = FlutterLocalNotificationsPlugin();
   static bool _ready = false;
+
+  /// Computer id from a tapped "approve over cable" notification; the home screen opens the page.
+  static final usbApproveRequest = ValueNotifier<String?>(null);
+
+  static void _onTap(NotificationResponse r) {
+    final p = r.payload;
+    if (p != null && p.startsWith(_usbPayload)) usbApproveRequest.value = p.substring(_usbPayload.length);
+  }
 
   static Future<void> _init() async {
     if (_ready) return;
     await _plugin.initialize(
       settings: const InitializationSettings(android: AndroidInitializationSettings('@mipmap/ic_launcher')),
+      onDidReceiveNotificationResponse: _onTap,
     );
     _ready = true;
+  }
+
+  /// The USB check runs when the phone starts charging (plugging the cable into the computer
+  /// does that), then again every few minutes while it stays plugged in.
+  static Future<void> _scheduleUsb({Duration? delay}) => Workmanager().registerOneOffTask(
+        usbTask,
+        usbTask,
+        initialDelay: delay,
+        constraints: Constraints(networkType: NetworkType.notRequired, requiresCharging: true),
+        existingWorkPolicy: ExistingWorkPolicy.replace,
+      );
+
+  /// Background: waits a little for USB tethering to come up, then asks the computers over the
+  /// cable whether a gate screen is waiting. If so, shows a notification that opens the approval page.
+  static Future<int> checkUsb({PcStore? store, PcClient? client}) async {
+    var shown = 0;
+    try {
+      await _init();
+      Lang.setting = await _storage.read(key: 'language') ?? 'system';
+      store ??= PcStore();
+      if (!store.loaded) await store.load();
+      client ??= PcClient();
+      if (store.pcs.isEmpty) return 0;
+      final watch = UsbGateWatch(store: store, client: client);
+      // The cable was just plugged in; tethering is usually turned on a few seconds later.
+      for (var i = 0; i < 15 && !await client.usb.available; i++) {
+        await Future<void>.delayed(const Duration(seconds: 3));
+      }
+      final found = await watch.check();
+      if (found != null) {
+        final (pc, gate) = found;
+        final seenKey = 'usb_offered_${pc.id}';
+        if (await _storage.read(key: seenKey) != gate.since) {
+          await _storage.write(key: seenKey, value: gate.since ?? '');
+          await _plugin.show(
+            id: 'usb/${pc.id}'.hashCode & 0x7fffffff,
+            title: t('${pc.label} onay bekliyor', '${pc.label} is waiting for approval'),
+            body: t('Telefon USB kabloyla bağlı. Onaylamak için dokunun.', 'The phone is connected by USB cable. Tap to approve.'),
+            payload: '$_usbPayload${pc.id}',
+            notificationDetails: NotificationDetails(
+              android: AndroidNotificationDetails(
+                'pock-usb',
+                t('Kabloyla onay', 'Approve over cable'),
+                channelDescription: t('Telefon bilgisayara kabloyla takılınca', 'When the phone is plugged into the computer'),
+                importance: Importance.max,
+                priority: Priority.max,
+                category: AndroidNotificationCategory.call,
+              ),
+            ),
+          );
+          shown++;
+        }
+      }
+    } finally {
+      try {
+        await _scheduleUsb(delay: const Duration(minutes: 5));
+      } catch (_) {}
+    }
+    return shown;
   }
 
   /// Call once at app start: asks for notification permission and schedules the background check.
@@ -59,6 +134,11 @@ class PhoneAlerts {
         constraints: Constraints(networkType: NetworkType.connected),
         existingWorkPolicy: ExistingPeriodicWorkPolicy.keep,
       );
+      await _scheduleUsb();
+      // Opened by tapping the "approve over cable" notification while the app was closed.
+      final launch = await _plugin.getNotificationAppLaunchDetails();
+      final r = launch?.notificationResponse;
+      if (launch?.didNotificationLaunchApp == true && r != null) _onTap(r);
     } catch (_) {
       // Not supported here (tests, desktop): the in-app check still works.
     }

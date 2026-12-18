@@ -10,6 +10,7 @@ import '../models/paired_pc.dart';
 import 'ble_transport.dart';
 import 'envelope.dart';
 import 'l10n.dart';
+import 'usb_link.dart';
 
 /// PC'nin desteklediği komutlar.
 enum PcCommand {
@@ -48,6 +49,9 @@ enum PcCommand {
   usersList('users-list'),
   userSet('user-set'),
   alertsGet('alerts-get'),
+  usbKeysGet('usb-keys-get'),
+  usbKeyAdd('usb-key-add'),
+  usbKeyRemove('usb-key-remove'),
   clockAcceptZone('clock-accept-zone');
 
   const PcCommand(this.wire);
@@ -61,15 +65,21 @@ enum PcCommand {
         settingsSet || requestResolve || processKill => true,
         gateApprove || recoveryCodeCreate || updateInstall => true,
         siteSet || siteRemove || userSet || clockAcceptZone => true,
+        usbKeyAdd || usbKeyRemove => true,
         _ => false,
       };
 }
 
 /// İsteğin gittiği yol.
-enum Route { lan, tailscale, bluetooth }
+enum Route { lan, tailscale, bluetooth, usb }
 
 extension RouteLabel on Route {
-  String get label => switch (this) { Route.lan => t('Yerel ağ', 'Local network'), Route.tailscale => 'Tailscale', Route.bluetooth => 'Bluetooth' };
+  String get label => switch (this) {
+        Route.lan => t('Yerel ağ', 'Local network'),
+        Route.tailscale => 'Tailscale',
+        Route.bluetooth => 'Bluetooth',
+        Route.usb => t('USB kablo', 'USB cable'),
+      };
 }
 
 class CommandResult {
@@ -109,7 +119,7 @@ class CommandResult {
   static Map<String, String> get _errorTexts => {
     'timeout': t('Bilgisayara ulaşılamadı (zaman aşımı).', "Couldn't reach the computer (timed out)."),
     'network': t('Bağlantı hatası. Bilgisayar açık ve aynı ağda mı?', 'Connection error. Is the computer on and on the same network?'),
-    'no-route': t('Bilgisayara hiçbir yoldan ulaşılamadı (yerel ağ, Tailscale, Bluetooth).', "Couldn't reach the computer any way (local network, Tailscale, Bluetooth)."),
+    'no-route': t('Bilgisayara hiçbir yoldan ulaşılamadı (yerel ağ, Tailscale, Bluetooth, USB kablo).', "Couldn't reach the computer any way (local network, Tailscale, Bluetooth, USB cable)."),
     'unauthorized': t('Yetkisiz. Bu telefonun eşleşmesi PC\'de kaldırılmış olabilir.', 'Not authorized. This phone may have been removed on the computer.'),
     'expired': t('Saat farkı çok büyük. Telefonun ve bilgisayarın saatini kontrol edin.', 'The clocks are too far apart. Check the time on the phone and the computer.'),
     'replay': t('İstek tekrar olarak reddedildi. Yeniden deneyin.', 'The request was rejected as a replay. Try again.'),
@@ -129,38 +139,52 @@ class CommandResult {
 /// tek kullanımlık 16 baytlık nonce, ms cinsinden zaman damgası. Komut ve parametreler
 /// AES-GCM ile şifrelenir (v2). Yanıtın imzası, nonce'u ve şifresi doğrulanmadan güvenilmez.
 ///
-/// "Otomatik" yolda sırasıyla yerel ağ, Tailscale ve Bluetooth denenir; son çalışan yol öne alınır.
+/// "Otomatik" yolda telefon USB kabloyla bağlıysa (USB tethering) önce kablo, sonra sırasıyla
+/// yerel ağ, Tailscale ve Bluetooth denenir; son çalışan yol öne alınır.
 class PcClient {
-  PcClient({http.Client? client, Random? random, BleTransport? ble})
+  PcClient({http.Client? client, Random? random, BleTransport? ble, UsbLink? usb})
       : _http = client ?? http.Client(),
         _rng = random ?? Random.secure(),
-        _ble = ble ?? BleTransport();
+        _ble = ble ?? BleTransport(),
+        usb = usb ?? UsbLink();
 
   static const signatureHeader = 'X-PC-Signature';
   static const _fallbackTimeout = Duration(seconds: 3);
 
+  /// Kablodaki bilgisayar başka bir bilgisayarsa gelen hatalar: o yol bu bilgisayara gitmiyor.
+  static const _wrongPcErrors = {'unauthorized', 'bad-response-signature', 'nonce-mismatch'};
+
   final http.Client _http;
   final Random _rng;
   final BleTransport _ble;
+  final UsbLink usb;
   final Map<String, Route> _lastRoute = {};
+
+  /// Bilgisayarın kablodaki adresi (bilgisayar kimliğine göre).
+  final Map<String, String> _usbHost = {};
 
   Route? lastRouteOf(String pcId) => _lastRoute[pcId];
 
-  List<Route> _routes(PairedPc pc, {bool bluetooth = true}) {
+  Future<List<Route>> _routes(PairedPc pc, {bool bluetooth = true}) async {
+    final usbUp = pc.route == RoutePref.auto && await usb.available;
     final all = switch (pc.route) {
       RoutePref.lan => [Route.lan],
       RoutePref.tailscale => [Route.tailscale],
       RoutePref.bluetooth => [Route.bluetooth],
-      RoutePref.auto => [Route.lan, Route.tailscale, Route.bluetooth],
+      RoutePref.usb => [Route.usb],
+      RoutePref.auto => [if (usbUp) Route.usb, Route.lan, Route.tailscale, Route.bluetooth],
     }
         .where((r) => r != Route.tailscale || pc.tailscaleHost != null)
         .where((r) => bluetooth || r != Route.bluetooth)
         .toList();
     final last = _lastRoute[pc.id];
     if (last != null && all.remove(last)) all.insert(0, last);
+    // Kablo takılıyken her zaman önce kablo: internet / Wi-Fi gerekmez.
+    if (usbUp && all.remove(Route.usb)) all.insert(0, Route.usb);
     return all;
   }
 
+  /// [only]: yalnızca bu yoldan dener (ör. kablo takılınca yalnızca USB'den sorgulamak için).
   Future<CommandResult> send(
     PairedPc pc,
     PcCommand cmd, {
@@ -169,8 +193,9 @@ class PcClient {
     Duration timeout = const Duration(seconds: 15),
     DateTime? now,
     bool bluetooth = true,
+    Route? only,
   }) async {
-    final routes = _routes(pc, bluetooth: bluetooth);
+    final routes = only != null ? [only] : await _routes(pc, bluetooth: bluetooth);
     if (routes.isEmpty) return CommandResult.failure('no-route');
 
     CommandResult? last;
@@ -179,7 +204,11 @@ class PcClient {
       // Otomatik modda sıradaki yollar varsa ağ denemesini kısa tut.
       final isLast = i == routes.length - 1;
       final wait = !isLast && route != Route.bluetooth && timeout > _fallbackTimeout ? _fallbackTimeout : timeout;
-      final r = await _sendVia(route, pc, cmd, delaySec: delaySec, args: args, timeout: wait, now: now);
+      var r = await _sendVia(route, pc, cmd, delaySec: delaySec, args: args, timeout: wait, now: now);
+      if (route == Route.usb && (r.isOffline || _wrongPcErrors.contains(r.error))) {
+        _usbHost.remove(pc.id);
+        if (!r.isOffline) r = CommandResult.failure('network', route: route);
+      }
       if (!r.isOffline) {
         _lastRoute[pc.id] = route;
         return r;
@@ -226,7 +255,14 @@ class PcClient {
       if (r == null) return CommandResult.failure('network', route: route);
       (status, respSig, respBody) = (r.status, r.sig, r.body);
     } else {
-      final host = route == Route.lan ? pc.host : pc.tailscaleHost!;
+      final String host;
+      if (route == Route.usb) {
+        final found = await usb.findPc(pc.port, hint: _usbHost[pc.id] ?? usb.lastFound);
+        if (found == null) return CommandResult.failure('network', route: route);
+        host = _usbHost[pc.id] = found;
+      } else {
+        host = route == Route.lan ? pc.host : pc.tailscaleHost!;
+      }
       try {
         final resp = await _http
             .post(pc.commandUri(host), headers: {'Content-Type': 'application/json', signatureHeader: sig}, body: body)

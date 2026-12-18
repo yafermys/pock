@@ -5,6 +5,7 @@ import '../models/rules_view.dart';
 import '../services/l10n.dart';
 import '../services/pc_api.dart';
 import '../services/pc_client.dart';
+import 'usb_keys_screen.dart';
 
 /// Bağlantı yolu ve Tailscale (telefonda saklanır) + PC tarafı güvenlik ayarları.
 class PcSettingsScreen extends StatefulWidget {
@@ -254,10 +255,11 @@ class _PcSettingsScreenState extends State<PcSettingsScreen> {
                     value: r,
                     title: Text(r.label),
                     subtitle: Text(switch (r) {
-                      RoutePref.auto => t('Önce yerel ağ, sonra Tailscale, en son Bluetooth', 'Local network first, then Tailscale, then Bluetooth'),
+                      RoutePref.auto => t('Kablo takılıysa USB; yoksa yerel ağ, Tailscale, en son Bluetooth', 'USB cable when plugged in; otherwise local network, Tailscale, then Bluetooth'),
                       RoutePref.lan => '${pc.host}:${pc.port}',
                       RoutePref.tailscale => pc.tailscaleHost ?? t('Adres girilmedi', 'No address yet'),
                       RoutePref.bluetooth => t('Yakın mesafe; bilgisayarda oturum açık olmalı', 'Short range; someone has to be signed in on the computer'),
+                      RoutePref.usb => t('Telefonda USB tethering açık olmalı; internet gerekmez', 'USB tethering on the phone; no internet needed'),
                     }),
                   ),
               ],
@@ -302,7 +304,7 @@ class _PcSettingsScreenState extends State<PcSettingsScreen> {
             Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 0), child: Text(t('Bilgisayarın açılması', 'Opening the computer'), style: text.titleMedium)),
             Padding(
               padding: EdgeInsets.fromLTRB(16, 4, 16, 4),
-              child: Text(t('Kapı ekranı; telefon onayı, kilit ekranındaki QR, açma şifresi veya kurtarma kodu olmadan kalkmaz.', "The gate screen only goes away with the phone's approval, the QR on the lock screen, the unlock password or the recovery code.")),
+              child: Text(t('Kapı ekranı; telefon onayı (ağ veya USB kablo), kilit ekranındaki QR, USB bellek anahtar, açma şifresi veya kurtarma kodu olmadan kalkmaz.', "The gate screen only goes away with the phone's approval (network or USB cable), the QR on the lock screen, a USB drive key, the unlock password or the recovery code.")),
             ),
             SwitchListTile(
               secondary: const Icon(Icons.power_settings_new),
@@ -327,6 +329,13 @@ class _PcSettingsScreenState extends State<PcSettingsScreen> {
               subtitle: Text(t('Kapalıysa yalnızca kapı ekranı çıkar (Windows parolası sorulmaz)', "When off, only the gate screen shows (no Windows password)")),
               value: s.lockWindowsToo,
               onChanged: _busy ? null : (v) => _set({'lockWindowsToo': v}),
+            ),
+            ListTile(
+              leading: const Icon(Icons.usb),
+              title: Text(t('USB bellek anahtarları', 'USB drive keys')),
+              subtitle: Text(t('Kayıtlı bellek takılınca kapı ekranı telefonsuz kalkar', 'Plugging a registered drive in opens the gate screen without the phone')),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => UsbKeysScreen(api: api))),
             ),
             ListTile(
               leading: const Icon(Icons.password),

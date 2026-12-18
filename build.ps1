@@ -3,7 +3,7 @@
 #   bin\release\                   signed update files: manifest.json, manifest.json.sig, Pock.exe, Pock.apk
 #
 #   .\build.ps1                                  build with the version from the csproj
-#   .\build.ps1 -Version 3.1.0 -Notes "..."      build a new version (PC and Android versions are set)
+#   .\build.ps1 -Version 3.2.0 -Notes "..."      build a new version (PC and Android versions are set)
 #   .\build.ps1 -SkipApk                         reuse the existing bin\Pock.apk
 #
 # Publish with .\release.ps1 (GitHub Releases), or upload bin\release\ to any https server and

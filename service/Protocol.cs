@@ -79,7 +79,7 @@ public static class Protocol
     [
         "encryption", "tailscale", "bluetooth", "groups", "schedules", "passwords",
         "processes", "installed-apps", "activity", "time-requests", "settings",
-        "sites", "users", "alerts", "wake-on-lan", "language",
+        "sites", "users", "alerts", "wake-on-lan", "language", "usb", "usb-keys",
     ];
 
     public static readonly JsonSerializerOptions Json = new()

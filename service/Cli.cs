@@ -304,6 +304,7 @@ public static class Cli
         Run("sc.exe", $"failure {ServiceHost.ServiceName} reset= 86400 actions= restart/5000/restart/5000/restart/30000");
         Run("netsh.exe", $"advfirewall firewall delete rule name={FirewallRule}", quiet: true);
         Run("netsh.exe", $"advfirewall firewall delete rule name={FirewallRule}-Tailscale", quiet: true);
+        Run("netsh.exe", $"advfirewall firewall delete rule name={UsbFirewall.RuleName}", quiet: true);
         Run("netsh.exe", $"advfirewall firewall add rule name={FirewallRule} dir=in action=allow protocol=TCP localport={port} profile=private program=\"{exe}\"");
         // Tailscale arayüzü "Genel" profilde görünebilir; yalnızca Tailscale adres aralığından izin ver.
         Run("netsh.exe", $"advfirewall firewall add rule name={FirewallRule}-Tailscale dir=in action=allow protocol=TCP localport={port} remoteip=100.64.0.0/10 program=\"{exe}\"");
@@ -348,6 +349,7 @@ public static class Cli
         SiteBlocker.Cleanup();
         Run("netsh.exe", $"advfirewall firewall delete rule name={FirewallRule}", quiet: true);
         Run("netsh.exe", $"advfirewall firewall delete rule name={FirewallRule}-Tailscale", quiet: true);
+        Run("netsh.exe", $"advfirewall firewall delete rule name={UsbFirewall.RuleName}", quiet: true);
         KillOtherInstances();
 
         // Eski sürümün (betikle kurulan) klasörü.

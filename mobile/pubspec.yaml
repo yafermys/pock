@@ -1,7 +1,7 @@
 name: pc_kontrol
 description: Pock - parental controls and remote locking for Windows, from your phone.
 publish_to: none
-version: 3.1.0+30100
+version: 3.2.0+30200
 
 environment:
   sdk: ">=3.5.0 <4.0.0"

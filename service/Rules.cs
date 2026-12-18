@@ -293,6 +293,8 @@ public sealed class Settings
     public string? UpdateFeedUrl { get; set; }
     /// <summary>Doğrulanmış güncellemeleri otomatik kur.</summary>
     public bool AutoInstallUpdates { get; set; }
+    /// <summary>USB bellek anahtarları: takılınca kapı ekranını onaylar.</summary>
+    public List<UsbKeyEntry> UsbKeys { get; set; } = new();
 
     public static bool IsLockMode(string m) => m is "input" or "suspend" or "close";
     public static bool IsTheme(string t) => t is "system" or "light" or "dark";

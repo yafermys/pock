@@ -28,7 +28,7 @@ public sealed record GateStatus(bool Active, string Reason, string Message, Date
 /// <summary>
 /// Bilgisayar kapısı: telefon onayı olmadan bilgisayarın kullanılmasını engelleyen tam ekran.
 ///
-/// Kalkma yolları: telefondan onay (yerel ağ / Tailscale / Bluetooth), kapı ekranındaki QR kodun
+/// Kalkma yolları: telefondan onay (yerel ağ / Tailscale / Bluetooth / USB kablo), kayıtlı USB bellek anahtar, kapı ekranındaki QR kodun
 /// telefonla okutulması, bilgisayar açma şifresi / ebeveyn PIN'i, tek kullanımlık kurtarma kodu.
 /// Süreye bağlı kapılar (kullanım saati, yatma saati, günlük süre) koşul bitince kendiliğinden kalkar;
 /// onay bunlar için süreli bir istisna verir (varsayılan 30 dk).
@@ -125,7 +125,8 @@ public sealed class GateManager : BackgroundService
                 HasPassword = hasPw,
                 Mode = _state.Mode,
                 Note = string.Join("  ·  ", new[] { Net.LanAddress() is string lan ? $"IP {lan}" : L.T("Ağ bağlantısı yok", "No network connection"),
-                                                   Net.TailscaleAddress() is string ts ? $"Tailscale {ts}" : null }
+                                                   Net.TailscaleAddress() is string ts ? $"Tailscale {ts}" : null,
+                                                   Net.UsbAddress() is not null ? L.T("Telefon USB kabloyla bağlı", "Phone connected by USB cable") : null }
                                                .Where(x => x is not null)),
             };
         }

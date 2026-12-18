@@ -48,6 +48,9 @@ public static class ServiceHost
         builder.Services.AddHostedService(sp => sp.GetRequiredService<ClockKeeper>());
         builder.Services.AddSingleton<SiteBlocker>();
         builder.Services.AddHostedService(sp => sp.GetRequiredService<SiteBlocker>());
+        builder.Services.AddHostedService<UsbFirewall>();
+        builder.Services.AddSingleton<UsbKeyWatcher>();
+        builder.Services.AddHostedService(sp => sp.GetRequiredService<UsbKeyWatcher>());
 
         var app = builder.Build();
         // The clock must be pinned before any rule runs.

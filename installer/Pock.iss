@@ -1,11 +1,11 @@
 ﻿; Pock installer (Inno Setup 6), English and Turkish.
-; build.ps1 / paketle.ps1 compiles it:  ISCC.exe /DAppVersion=3.1.0 /DStage=<staging dir> /DOutDir=<output> Pock.iss
+; build.ps1 / paketle.ps1 compiles it:  ISCC.exe /DAppVersion=3.2.0 /DStage=<staging dir> /DOutDir=<output> Pock.iss
 ;
 ; Staging dir: Pock.exe, Pock.apk, app.ico, kilit\PhoneUnlockCP.dll, kilit\punlock.exe,
 ;              araclar\ortak.ps1, araclar\kilitacma.ps1
 
 #ifndef AppVersion
-  #define AppVersion "3.1.0"
+  #define AppVersion "3.2.0"
 #endif
 #ifndef Stage
   #error Stage is not defined (/DStage=...)

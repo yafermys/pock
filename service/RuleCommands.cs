@@ -20,16 +20,19 @@ namespace PhoneControl;
 ///   requests-get / request-resolve {id, approve}
 ///   processes-list / process-kill {exe}
 ///   apps-installed  {refresh?}
+///   usb-keys-get                      USB anahtarlar + takılı USB bellekler
+///   usb-key-add     {name?, drive?}   Takılı USB belleği anahtar yapar
+///   usb-key-remove  {id}
 /// </summary>
 public sealed partial class RuleCommands
 {
     private static readonly HashSet<string> ReadOnly =
         ["rules-get", "settings-get", "activity-get", "requests-get", "processes-list", "apps-installed", "gate-status",
-         "users-list", "alerts-get"];
+         "users-list", "alerts-get", "usb-keys-get"];
     private static readonly HashSet<string> Mutating =
         ["group-set", "group-remove", "screen-time-set", "bonus-add", "timer-add", "timer-cancel", "relock",
          "settings-set", "request-resolve", "process-kill", "gate-approve", "recovery-code-create",
-         "site-set", "site-remove", "user-set", "clock-accept-zone"];
+         "site-set", "site-remove", "user-set", "clock-accept-zone", "usb-key-add", "usb-key-remove"];
 
     /// <summary>Activity types the phone shows as notifications.</summary>
     public static readonly HashSet<string> AlertTypes =
@@ -44,12 +47,14 @@ public sealed partial class RuleCommands
     private readonly GateManager _doors;
     private readonly SiteBlocker _sites;
     private readonly ClockKeeper _clock;
+    private readonly UsbKeyWatcher _usbKeys;
 
     public RuleCommands(RulesStore store, ProcessGate gate, ActivityLog activity, AppCatalog catalog, AgentHost agent,
-                        GateManager doors, SiteBlocker sites, ClockKeeper clock)
+                        GateManager doors, SiteBlocker sites, ClockKeeper clock, UsbKeyWatcher usbKeys)
     {
         _sites = sites;
         _clock = clock;
+        _usbKeys = usbKeys;
         _store = store;
         _gate = gate;
         _activity = activity;
@@ -115,6 +120,28 @@ public sealed partial class RuleCommands
                     Message = L.T("Yeni kurtarma kodu oluşturuldu. Eski kod artık geçersiz.", "New recovery code created. The old one no longer works."),
                     Data = new { code },
                 };
+            }
+            case "usb-keys-get":
+                return Ok(UsbKeysView());
+            case "usb-key-add":
+            {
+                var key = _usbKeys.Add(Str(args, "drive"), Str(args, "name") ?? "");
+                _activity.Add("usb-key", L.T($"{ctx.Device.Name} USB anahtar ekledi: {key.Name}", $"{ctx.Device.Name} added a USB key: {key.Name}"));
+                return new CommandResponse
+                {
+                    Ok = true,
+                    Message = L.T($"{key.Name} artık bir USB anahtar. Kapı ekranı açıkken takınca bilgisayar açılır.",
+                                  $"{key.Name} is now a USB key. Plug it in while the gate screen is up to open the computer."),
+                    Data = UsbKeysView(),
+                };
+            }
+            case "usb-key-remove":
+            {
+                bool removed = _usbKeys.Remove(Str(args, "id") ?? "");
+                if (removed) _activity.Add("usb-key", L.T($"{ctx.Device.Name} bir USB anahtarı kaldırdı", $"{ctx.Device.Name} removed a USB key"));
+                return removed
+                    ? new CommandResponse { Ok = true, Message = L.T("USB anahtar kaldırıldı.", "USB key removed."), Data = UsbKeysView() }
+                    : CommandResponse.Fail("not-found", L.T("USB anahtar bulunamadı.", "USB key not found."));
             }
         }
 
@@ -367,6 +394,10 @@ public sealed partial class RuleCommands
         _activity.Add("user", L.T($"Hesap ayarı değişti: {u.Name}", $"Account setting changed: {u.Name}"));
         return new CommandResponse { Ok = true, Message = L.T("Kaydedildi.", "Saved."), Data = BuildView(Clock.UtcNow, sid) };
     }
+
+    // ---- USB anahtarlar -------------------------------------------------------------------
+
+    private object UsbKeysView() => new { keys = _usbKeys.Keys(), drives = _usbKeys.Drives() };
 
     // ---- Telefona bildirimler -----------------------------------------------------------
 

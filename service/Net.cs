@@ -4,9 +4,9 @@ using System.Net.Sockets;
 
 namespace PhoneControl;
 
-public enum Transport { Lan, Tailscale, Bluetooth, Local }
+public enum Transport { Lan, Tailscale, Bluetooth, Usb, Local }
 
-/// <summary>Yerel ağ ve Tailscale adresleri.</summary>
+/// <summary>Yerel ağ, Tailscale ve USB kablo adresleri.</summary>
 public static class Net
 {
     public static bool IsPrivate(IPAddress ip)
@@ -32,11 +32,73 @@ public static class Net
         remote is null ? Transport.Local
         : IPAddress.IsLoopback(remote.IsIPv4MappedToIPv6 ? remote.MapToIPv4() : remote) ? Transport.Local
         : IsTailscale(remote) ? Transport.Tailscale
+        : IsUsbPeer(remote, UsbLinks()) ? Transport.Usb
         : Transport.Lan;
+
+    // ---- USB cable (the phone's "USB tethering") ---------------------------------------
+
+    /// <summary>
+    /// Is this adapter a phone shared over a USB cable? Android shows up as "Remote NDIS based
+    /// Internet Sharing Device" (RNDIS) or as a USB NCM device; an iPhone as "Apple Mobile Device Ethernet".
+    /// </summary>
+    public static bool IsUsbTether(string? description, string? name)
+    {
+        string d = $"{description} {name}";
+        return d.Contains("Remote NDIS", StringComparison.OrdinalIgnoreCase)
+            || d.Contains("RNDIS", StringComparison.OrdinalIgnoreCase)
+            || d.Contains("UsbNcm", StringComparison.OrdinalIgnoreCase)
+            || d.Contains("USB NCM", StringComparison.OrdinalIgnoreCase)
+            || d.Contains("Apple Mobile Device Ethernet", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static bool IsUsbTether(NetworkInterface n) => IsUsbTether(n.Description, n.Name);
+
+    /// <summary>A phone on a USB cable: the PC's address on that link and the link's prefix length.</summary>
+    public sealed record UsbLink(IPAddress Local, int PrefixLength)
+    {
+        /// <summary>The link as CIDR, e.g. "192.168.42.0/24" (for the firewall rule).</summary>
+        public string Cidr => $"{Mask(Local, PrefixLength)}/{PrefixLength}";
+    }
+
+    public static IReadOnlyList<UsbLink> UsbLinks()
+    {
+        try
+        {
+            return NetworkInterface.GetAllNetworkInterfaces()
+                .Where(n => n.OperationalStatus == OperationalStatus.Up && IsUsbTether(n))
+                .SelectMany(n => n.GetIPProperties().UnicastAddresses)
+                .Where(a => a.Address.AddressFamily == AddressFamily.InterNetwork && IsPrivate(a.Address) && a.PrefixLength is >= 16 and <= 30)
+                .Select(a => new UsbLink(a.Address, a.PrefixLength))
+                .ToList();
+        }
+        catch (NetworkInformationException) { return []; }
+    }
+
+    /// <summary>Is <paramref name="remote"/> on one of the USB links, i.e. the phone at the other end of the cable?</summary>
+    public static bool IsUsbPeer(IPAddress remote, IEnumerable<UsbLink> links)
+    {
+        if (remote.IsIPv4MappedToIPv6) remote = remote.MapToIPv4();
+        if (remote.AddressFamily != AddressFamily.InterNetwork) return false;
+        return links.Any(l => !remote.Equals(l.Local) && Mask(remote, l.PrefixLength).Equals(Mask(l.Local, l.PrefixLength)));
+    }
+
+    private static IPAddress Mask(IPAddress ip, int prefix)
+    {
+        byte[] b = ip.GetAddressBytes();
+        for (int i = 0; i < 4; i++)
+        {
+            int bits = Math.Clamp(prefix - i * 8, 0, 8);
+            b[i] &= (byte)(0xFF << (8 - bits));
+        }
+        return new IPAddress(b);
+    }
+
+    public static string? UsbAddress() => UsbLinks().Select(l => l.Local.ToString()).FirstOrDefault();
 
     private static IEnumerable<(IPAddress Addr, NetworkInterface Nic, bool HasGateway)> Ipv4Addresses() =>
         NetworkInterface.GetAllNetworkInterfaces()
-            .Where(n => n.OperationalStatus == OperationalStatus.Up && n.NetworkInterfaceType != NetworkInterfaceType.Loopback)
+            // A phone on a USB cable brings its own gateway; it must not be taken for the home network.
+            .Where(n => n.OperationalStatus == OperationalStatus.Up && n.NetworkInterfaceType != NetworkInterfaceType.Loopback && !IsUsbTether(n))
             .SelectMany(n =>
             {
                 var props = n.GetIPProperties();
